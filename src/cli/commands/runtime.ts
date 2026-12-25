@@ -74,6 +74,12 @@ export function registerRuntimeCommands(program: Command): void {
     .option("--top <n>", "max hits", "10")
     .option("--json", "emit JSON", false)
     .action(async (query: string, opts: Record<string, unknown>) => {
+      // Only Meili is wired (same rule as `index`): refuse, never return Meili hits under another engine's name.
+      if (opts.engine !== "meili") {
+        process.stderr.write(`truffle search failed: engine "${String(opts.engine)}" is not wired this wave — only meili.\n`);
+        process.exitCode = 1;
+        return;
+      }
       await delegateOrExplain<{ search: (q: string, o: Record<string, unknown>) => Promise<void> }>(
         "../../runtime/search.js",
         "E2/E4 (engine + fixture corpus)",

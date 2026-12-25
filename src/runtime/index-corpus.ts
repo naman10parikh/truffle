@@ -55,12 +55,24 @@ async function indexCore(corpusPath: string, opts: IndexOptions): Promise<IndexR
 
   const docs = loadCorpus(corpusPath);
   if (docs.length === 0) throw new Error(`no *.md docs found under ${corpusPath}`);
+  // Meili keeps one doc per id: a duplicate would silently replace the earlier doc while we report both as indexed.
+  const seenIds = new Set<string>();
+  for (const d of docs) {
+    if (seenIds.has(d.id)) throw new Error(`two docs under ${corpusPath} share the id "${d.id}"; give each its own \`id:\` in the frontmatter`);
+    seenIds.add(d.id);
+  }
 
   // Build + VALIDATE the Meili documents BEFORE touching the engine. When --hybrid, attach the COMMITTED fixture
   // vector as a userProvided embedding ({embeddings, regenerate:false}) so the vector leg needs NO embed API (D15).
   // A doc missing a fixture vector under --hybrid fails loudly HERE (no engine mutation yet) rather than silently
   // indexing a half-hybrid corpus or letting the settings re-embed step fail with a cryptic Meili task error.
   const meiliDocs = docs.map((d) => {
+    // Meili fails the whole add task on one bad id, and by then the prior corpus is already deleted. Catch it here.
+    if (!/^[A-Za-z0-9_-]{1,511}$/.test(d.id))
+      throw new Error(
+        `doc id "${d.id}" is not a valid Meili id (letters, digits, - and _ only). Rename the file or set \`id:\` in its ` +
+          `frontmatter. Nothing was deleted or indexed.`,
+      );
     const base: Record<string, unknown> = { id: d.id, title: d.title, category: d.category, body: d.body };
     if (opts.hybrid) {
       if (!d.vector)
@@ -112,10 +124,15 @@ export async function index(path: string, opts: IndexOptions): Promise<void> {
   }
 }
 
+/** The MCP server handles calls concurrently and the index is shared, so delete, configure and add run one call at a time. */
+let indexQueue: Promise<unknown> = Promise.resolve();
+
 /** MCP entry (`truffle_index`): index + return the structured result object (no fabrication — throws propagate). */
 export async function indexCorpus(paths: string[], opts: IndexOptions): Promise<IndexResult> {
   // The MCP passes an array; truffle indexes one corpus dir (the first path). Multi-dir is out of scope this wave.
   const path = paths[0];
   if (!path) throw new Error("truffle_index requires a corpus path");
-  return indexCore(path, opts);
+  const run = indexQueue.then(() => indexCore(path, opts));
+  indexQueue = run.catch(() => undefined); // a failed call must not block the next one
+  return run;
 }

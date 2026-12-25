@@ -57,7 +57,10 @@ export class MeiliClient {
   constructor(private readonly cfg: MeiliConfig) {}
 
   private headers(): Record<string, string> {
-    return { "Content-Type": "application/json", Authorization: `Bearer ${this.cfg.masterKey}` };
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    // No key: send no header. Meili rejects a bare "Bearer" as an invalid token, even on an engine without a key.
+    if (this.cfg.masterKey) headers.Authorization = `Bearer ${this.cfg.masterKey}`;
+    return headers;
   }
 
   /** GET /health — returns true when the engine reports `available`. Used by engine-up readiness + doctor. */

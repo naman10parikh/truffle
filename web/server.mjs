@@ -83,9 +83,11 @@ function runTruffle(args, timeoutMs = 20_000) {
       clearTimeout(timer);
       resolve({ code: 127, stdout, stderr: stderr + String(e) });
     });
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       clearTimeout(timer);
-      resolve({ code: code ?? 0, stdout, stderr });
+      // code is null when a signal ended the child (our own timeout above): that is a failure, never a 0.
+      if (code === null) stderr += `truffle was stopped by ${signal} before it answered (limit ${timeoutMs / 1000}s)`;
+      resolve({ code: code ?? 1, stdout, stderr });
     });
   });
 }
@@ -187,18 +189,21 @@ async function apiEvals(res) {
           continue;
         }
         // The relevance-verdict record (E3): carries recall_at_10 / mrr + engine + fusion.
-        if (latestVerdict === null && (r.recall_at_10 !== undefined || r.mrr !== undefined)) {
-          latestVerdict = r;
+        // Newest first: each badge keeps the first record of its own suite.
+        if (r.recall_at_10 !== undefined || r.mrr !== undefined) {
+          if (latestVerdict === null) latestVerdict = r;
           const suite = r.suite || r.tool || "";
           // No regressions = undefined, the number 0, or an empty array. recall (if present) must clear the 0.8 gate.
           const noRegressions =
             r.regressions === undefined ||
             r.regressions === 0 ||
             (Array.isArray(r.regressions) && r.regressions.length === 0);
-          const green = noRegressions && (r.recall_at_10 === undefined || r.recall_at_10 >= 0.8);
+          // A failed class check (typo, lexical-ID, hybrid-ordering) leaves recall at 1: eval-suite records it only in `detail`.
+          const evalFailed = /: FAIL\b/.test(String(r.detail || ""));
+          const green = noRegressions && !evalFailed && (r.recall_at_10 === undefined || r.recall_at_10 >= 0.8);
           if (String(suite).includes("version-bump")) {
-            versionBump = { status: green ? "green" : "regressed", verdict: r };
-          } else {
+            if (!versionBump.verdict) versionBump = { status: green ? "green" : "regressed", verdict: r };
+          } else if (!acceptance.verdict) {
             acceptance = { status: green ? "green" : "red", verdict: r };
           }
         }

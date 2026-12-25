@@ -45,7 +45,9 @@ function runEvalVerdict() {
   // Real run: the golden pyramid (engine must be up — CI services: block). eval.mjs exits non-zero on a regression.
   try {
     const out = execFileSync("node", [join(ROOT, "eval/eval.mjs")], { cwd: ROOT, encoding: "utf8" });
-    return { ran: true, mode: "run", pass: true, tail: out.trim().split("\n").slice(-1)[0] };
+    const tail = out.trim().split("\n").slice(-1)[0];
+    // eval.mjs exits 0 with the engine down and says so on its last line: relevance was not tested, so it is not a pass.
+    return { ran: true, mode: "run", pass: /retrieval skipped/.test(tail) ? null : true, tail };
   } catch (e) {
     // A non-zero eval is a FLAGGED regression — the loop reports it (snap-back is the gated-PR action), not a crash.
     const stdout = e && e.stdout ? String(e.stdout) : "";
@@ -85,10 +87,14 @@ function checkVersionGates() {
 /** Build the proposed diff from the version-gate findings (the gated-PR payload — what to change + why). */
 function proposeDiff(gateFindings, evalVerdict) {
   const drifted = gateFindings.filter((f) => f.drift === true);
+  // drift null = the gate was not checked (gh failed, or --dry-run). Unknown is never reported as current.
+  const unchecked = gateFindings.filter((f) => f.drift === null);
   if (drifted.length === 0) {
     return {
       action: "none",
-      summary: "no version drift detected across the tracked engines; pins current. No change proposed.",
+      summary: unchecked.length > 0
+        ? `version drift UNKNOWN, latest version not checked for: ${unchecked.map((f) => f.repo).join(", ")}. No change proposed.`
+        : "no version drift detected across the tracked engines; pins current. No change proposed.",
       details: gateFindings.map((f) => `${f.repo}: pinned ${f.pinned}, latest ${f.latest}`),
     };
   }
@@ -96,8 +102,9 @@ function proposeDiff(gateFindings, evalVerdict) {
     action: "propose-version-bump",
     summary: `version drift on: ${drifted.map((f) => `${f.repo} ${f.pinned}→${f.latest}`).join("; ")}. ` +
       `Per O20/S8 (never treat a bump as a no-op): re-run the version-bump regression suite (typo + hybrid-scoring + lexical-ID) ` +
-      `BEFORE bumping the pin. Eval verdict this run: ${evalVerdict.pass === false ? "REGRESSION FLAGGED — do NOT bump, pin the prior version" : evalVerdict.ran ? "clean" : "(not run in dry-run)"}.`,
-    details: drifted.map((f) => `bump ${f.repo} pin ${f.pinned}→${f.latest} (after the regression suite passes); update the TOOL-MATRIX version cell. ${f.note}`),
+      `BEFORE bumping the pin. Eval verdict this run: ${evalVerdict.pass === false ? "REGRESSION FLAGGED — do NOT bump, pin the prior version" : evalVerdict.pass === null ? "INCOMPLETE: the engine was down, so relevance was not tested; do NOT bump on this run" : evalVerdict.ran ? "clean" : "(not run in dry-run)"}.`,
+    details: drifted.map((f) => `bump ${f.repo} pin ${f.pinned}→${f.latest} (after the regression suite passes); update the TOOL-MATRIX version cell. ${f.note}`)
+      .concat(unchecked.map((f) => `${f.repo}: latest version not checked this run, drift unknown (pinned ${f.pinned})`)),
   };
 }
 

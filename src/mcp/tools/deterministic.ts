@@ -64,14 +64,17 @@ function tenantKey(args: Record<string, unknown>): {
   guidance: string;
 } {
   const filter = str(args, "filter");
+  // A blank filter restricts nothing: a key signed with it would read every tenant's documents.
+  if (filter.trim() === "") throw new Error("'filter' must be a non-empty tenant predicate");
+  if (filter.trim() === "") throw new Error("'filter' must not be empty: an empty filter gives every tenant's documents");
   const engine = str(args, "engine");
   if (engine !== "typesense" && engine !== "meili") {
     throw new Error(`tenant key supports typesense|meili (got "${engine}")`);
   }
   const guidance =
     engine === "typesense"
-      ? `Typesense: derive a SCOPED SEARCH KEY via HMAC of a parent search-only key + {"filter_by":"${filter}"}. The filter is embedded in the signed key — the client cannot remove it.`
-      : `Meili: mint a TENANT TOKEN signed with an API key, with searchRules {"*":{"filter":"${filter}"}}. The filter rides inside the JWT — the client cannot strip it.`;
+      ? `Typesense: derive a SCOPED SEARCH KEY via HMAC of a parent search-only key + ${JSON.stringify({ filter_by: filter })}. The filter is embedded in the signed key — the client cannot remove it.`
+      : `Meili: mint a TENANT TOKEN signed with an API key, with searchRules ${JSON.stringify({ "*": { filter } })}. The filter rides inside the JWT — the client cannot strip it.`;
   return { server_enforced: true, engine, filter, guidance };
 }
 
