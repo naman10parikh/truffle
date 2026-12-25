@@ -294,9 +294,10 @@ async function serveStatic(req, res, urlPath) {
 }
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url, `http://localhost:${PORT}`);
-  const path = url.pathname;
+  // A throw while handling one request must fail that request only: unhandled, it ends the whole process.
   try {
+    const url = new URL(req.url, `http://localhost:${PORT}`); // throws on a path such as `//`
+    const path = url.pathname;
     if (req.method === "GET" && path === "/api/brain/list") return await apiBrainList(res);
     if (req.method === "GET" && path === "/api/brain/doc") return await apiBrainDoc(res, url.searchParams.get("file"));
     if (req.method === "GET" && path === "/api/brain/search") return apiBrainSearch(res, url.searchParams.get("q"));
@@ -309,7 +310,8 @@ const server = createServer(async (req, res) => {
         body += c;
         if (body.length > 1e6) req.destroy(); // 1MB cap
       });
-      req.on("end", () => apiAsk(res, body));
+      // Runs after this try block has ended, so it needs its own catch.
+      req.on("end", () => apiAsk(res, body).catch((err) => sendJson(res, 500, { error: err.message })));
       return;
     }
     // everything else = static

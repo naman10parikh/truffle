@@ -48,7 +48,7 @@ echo "Cutoff date: $CUTOFF_DATE"
 echo "Archive file: $ARCHIVE_FILE"
 
 # Strategy: Keep entries with dates >= cutoff, archive the rest
-# Detect date headers in format "### Month DD, YYYY" or "### YYYY-MM-DD"
+# Detect date headers in format "Month DD, YYYY" or "YYYY-MM-DD", after "## " or "### "
 TEMP_KEEP=$(mktemp)
 TEMP_ARCHIVE=$(mktemp)
 
@@ -58,11 +58,22 @@ FOUND_CUTOFF=false
 CURRENT_SECTION=""
 IN_RECENT=false
 
-while IFS= read -r line; do
+# The date in a header line, as YYYY-MM-DD
+entry_date() {
+  echo "$1" | awk '{
+    sub(/^#+ /, "")
+    if ($0 ~ /^202[0-9]-/) { print substr($0, 1, 10); exit }
+    m = (index("JanFebMarAprMayJunJulAugSepOctNovDec", substr($1, 1, 3)) + 2) / 3
+    match($0, /202[0-9]/)
+    printf "%s-%02d-%02d\n", substr($0, RSTART, 4), m, $2 + 0
+  }'
+}
+
+while IFS= read -r line || [ -n "$line" ]; do
   # Detect date headers (March 2026 format or YYYY-MM-DD format)
-  if echo "$line" | grep -qE "^### (January|February|March|April|May|June|July|August|September|October|November|December) [0-9]+.*202[0-9]|^### 202[0-9]-[0-9]{2}-[0-9]{2}"; then
+  if echo "$line" | grep -qE "^###? (January|February|March|April|May|June|July|August|September|October|November|December) [0-9]+.*202[0-9]|^###? 202[0-9]-[0-9]{2}-[0-9]{2}"; then
     # Extract date - check if it's recent
-    if echo "$line" | grep -qE "March (1[5-9]|2[0-9]|3[01]).*2026|March [2-3][0-9].*2026|2026-03-(1[5-9]|2[0-9]|3[01])"; then
+    if [[ ! "$(entry_date "$line")" < "$CUTOFF_DATE" ]]; then
       IN_RECENT=true
     fi
   fi
@@ -98,7 +109,7 @@ if [ "$ARCHIVE_LINES" -gt 10 ]; then
     echo "# Original file: memory/LEARNINGS.md"
     echo ""
     cat "$TEMP_ARCHIVE"
-  } > "$ARCHIVE_FILE"
+  } >> "$ARCHIVE_FILE"  # append: a second run in the same month must keep what the first one archived
 
   # Rebuild LEARNINGS.md with index header
   {
