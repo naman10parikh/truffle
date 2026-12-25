@@ -21,14 +21,14 @@ disputes it leaves open, rather than surveying engines neutrally.
 Run it: `npx -y -p github:naman10parikh/truffle truffle --help` (the CLI) and
 `npx -y -p github:naman10parikh/truffle truffle-mcp` (the MCP server over stdio, 11 tools, one per CLI verb).
 Commands: `index <path>`, `search "<query>"` (`--facet`, `--filter`, `--hybrid`, `--top`), `engine select`
-(`--corpus-size`, `--multitenant`, `--latency-critical`, `--on-postgres`), `engine up [--engine meili|typesense|postgres]`,
-`hybrid design --engine <e>`, `hybrid fuse --method <rrf|weighted|tiered>` (RRF k≈60; tiered boost 100×/10×/0.1×),
+(`--corpus-size`, `--multitenant`, `--latency-critical`, `--on-postgres`), `engine up` (Meilisearch only),
+`hybrid design --engine <e>`, `hybrid fuse --method <rrf|tiered> --lists '<json>'` (RRF k≈60; tiered boost 100×/10×/0.1×),
 `facet plan <field> --cardinality <n>`, `rerank advise --mrr <x> --latency-budget <ms>` (skip when MRR@5 > 0.85 or
 latency cannot absorb 100 to 500 ms), `embed advise --corpus <path> --index-cap <2000|4000>`, `tenant key --filter
-"<predicate>" --engine <typesense|meili>` (a server-enforced scoped key), `eval [--suite golden|version-bump]`
-(Recall@10, MRR, hit rate, per-query regression), `doctor`, `route run` (index, search, eval in order) and
+"<predicate>" --engine <typesense|meili>` (how to mint a server-enforced key), `eval [--suite golden|version-bump]`
+(Recall@10, MRR, hit rate, per-query regression), `doctor`, `route run` (checks that the index, search and eval runtimes load; does not run them) and
 `brain search "<q>"` (BM25 over `brain/`). Each exits 0 on success and non-zero on a violation; `--json` works on
-`engine select`, `eval`, `doctor` and `facet plan`. The deterministic verbs and `brain search` need no engine;
+every command except `index`, `engine up`, `hybrid design` and `hybrid fuse` (which always prints JSON). The deterministic verbs and `brain search` need no engine;
 `index`, `search` and `eval` need a reachable Meilisearch. Returned document content is untrusted; Meilisearch
 writes poll the task queue before reporting success.
 
