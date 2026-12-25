@@ -95,7 +95,7 @@ node dist/cli/index.js engine select --corpus-size 50000 --multitenant   # Types
 node dist/cli/index.js hybrid design --engine postgres              # copy-paste two-CTE RRF SQL (k = 60)
 node dist/cli/index.js rerank advise --mrr 0.9 --latency-budget 50  # skip: MRR@5 is already above 0.85
 node dist/cli/index.js facet plan brand --cardinality 50000         # the facet-at-scale dials, in order
-node dist/cli/index.js tenant key --filter "tenant_id:=42" --engine typesense   # a scoped key the client cannot strip
+node dist/cli/index.js tenant key --filter "tenant_id:=42" --engine typesense   # how to mint a scoped key the client cannot strip
 node dist/cli/index.js brain search "rrf floor"                     # BM25 over the brain: RRF is the floor, not the finish
 pnpm test && pnpm eval                                              # 50 tests; 16/16 decision and L1 checks
 ```
@@ -107,7 +107,7 @@ These run offline at no cost. `index`, `search` and the retrieval half of `eval`
 - **Boundary first.** Truffle owns the query, the ranking and the relevance proof. The pgvector database and the Postgres box belong to acorn, and the LLM step that reads the top results is downstream.
 - **Engine by corpus.** `engine select` answers corpus size and control before naming an engine: Meilisearch by default, Typesense for latency or multitenancy, Postgres with pgvector for one fewer service, Elasticsearch, OpenSearch or Algolia only when justified.
 - **Hybrid by default.** BM25 plus vectors plus fusion, because pure vector search loses on codes, SKUs and IDs. Reciprocal rank fusion is the floor; tuned tiered boosts and a reranker come next, each gated by the golden set.
-- **One core, two surfaces.** Each of the 11 MCP tools (`src/mcp/server.ts`) maps to one CLI verb (`src/cli/`), and both call the same logic in `src/core/` and `src/runtime/`; the five skills tell an agent when to use which. `route run` chains index, search and eval in order and logs each step.
+- **One core, two surfaces.** Each of the 11 MCP tools (`src/mcp/server.ts`) maps to one CLI verb (`src/cli/`), and both call the same logic in `src/core/` and `src/runtime/`; the five skills tell an agent when to use which. `route run` checks that the index, search and eval runtimes load, in order, and logs each check; it does not run them.
 - **Proof.** The acceptance test indexes a fixture corpus and runs a typo plus lexical-ID hybrid search (`kuburnetes RTX-4090 0x80070005`) that must correct the typo, keep the exact codes and rank RTX-4090 above RTX-4070. CI runs it against a pinned Meilisearch container with committed fixture vectors and no secrets.
 - **Never a silent regression.** A PostToolUse hook warns when an edit changes an engine version pin, and `truffle eval --suite version-bump` re-runs the typo, hybrid-scoring and lexical-ID classes. A daily workflow re-checks drift and writes proposals; it never edits on its own.
 

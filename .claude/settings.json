@@ -6,13 +6,21 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/block-dangerous-commands.js" }
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous-commands.cjs\"",
+            "timeout": 5
+          }
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Read|Edit|Write|Bash|Grep|NotebookEdit",
         "hooks": [
-          { "type": "command", "command": "node .claude/hooks/protect-secrets.js" }
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-secrets.cjs\"",
+            "timeout": 5
+          }
         ]
       }
     ],
@@ -20,9 +28,15 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          { "type": "command", "command": "node hooks/version-bump-guard.js" }
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/hooks/version-bump-guard.js\""
+          }
         ]
       }
     ]
-  }
+  },
+  "claudeMdExcludes": [
+    "**/.claude/rules/steps/**"
+  ]
 }

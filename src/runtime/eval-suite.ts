@@ -85,8 +85,8 @@ async function evalCore(opts: EvalOptions): Promise<EvalResult> {
 
   const classChecks = await runClassChecks(client, expectations, suite);
 
-  // The version-bump suite focuses on the typo + hybrid-scoring classes (O20/S8); golden runs the full set.
-  const checks = suite === "version-bump" ? classChecks.filter((c) => c.name.startsWith("typo") || c.name.startsWith("hybrid")) : classChecks;
+  // The version-bump suite covers the typo + lexical-ID + hybrid-scoring classes (O20/S8); golden runs the full set.
+  const checks = suite === "version-bump" ? classChecks.filter((c) => /^(typo|lexical-id|hybrid)/.test(c.name)) : classChecks;
   const allClassPass = checks.every((c) => c.pass);
   // Gate: every golden query found ≥1 relevant doc (hit-rate 1.0), the class checks pass, and no regression.
   const pass = hybridReport.hitRate >= 0.999 && allClassPass && regressions.length === 0;

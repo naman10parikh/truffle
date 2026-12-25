@@ -54,6 +54,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile || pnpm install
           pnpm build
+      - name: Index the fixture corpus (the engine starts empty; the eval needs it)
+        run: node dist/cli/index.js index ./fixtures/corpus --engine meili --hybrid
       - name: Engine guard + deterministic RSI loop
         run: |
           set -e
