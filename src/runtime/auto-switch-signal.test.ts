@@ -1,0 +1,65 @@
+// auto-switch-signal.test.ts: the loop restarts for its own degraded session, never for one in another project.
+
+import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SCRIPT = fileURLToPath(new URL("../../scripts/auto-switch.sh", import.meta.url));
+
+// Stands in for claude: a degraded signal is written during its first run, later runs just finish.
+const STUB = `#!/bin/bash
+echo run >> "$CALLS"
+if [ "$(wc -l < "$CALLS")" -eq 1 ]; then
+  if [ "$FROM" = "other" ]; then
+    echo "context-degraded" > "$SHARED_SIGNAL"
+  else
+    echo "context-degraded" > "\${CLAUDE_SESSION_SIGNAL:-/dev/null}"
+  fi
+fi
+exit 0
+`;
+
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "truffle-signal-"));
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+function sessionsStarted(from: "own" | "other"): number {
+  const shared = join(dir, "tmp");
+  const bin = join(dir, "bin");
+  const calls = join(dir, "calls");
+  const script = join(dir, "project", "scripts", "auto-switch.sh");
+  for (const d of [shared, bin, join(dir, "project", "scripts")]) mkdirSync(d, { recursive: true });
+  // Point the copy at a private /tmp, so the test never signals a real loop on this machine.
+  writeFileSync(script, readFileSync(SCRIPT, "utf8").replaceAll('"/tmp/', `"${shared}/`));
+  writeFileSync(join(bin, "claude"), STUB, { mode: 0o755 });
+
+  const run = spawnSync("bash", [script], {
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      CALLS: calls,
+      FROM: from,
+      SHARED_SIGNAL: join(shared, "claude-session-signal"),
+    },
+    timeout: 25000,
+  });
+  expect(run.status).toBe(0);
+  return readFileSync(calls, "utf8").trim().split("\n").length;
+}
+
+describe("scripts/auto-switch.sh", () => {
+  it("stops after a finished job when a session in another project degrades", () => {
+    expect(sessionsStarted("other")).toBe(1);
+  }, 30000);
+
+  it("starts a fresh session when its own session degrades", () => {
+    expect(sessionsStarted("own")).toBe(2);
+  }, 30000);
+});
