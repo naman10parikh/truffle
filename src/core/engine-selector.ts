@@ -122,6 +122,17 @@ export function selectEngine(input: EngineSelectInput): EngineSelectResult {
     };
   }
 
+  // 4a — genuine scale but no appetite to run a cluster: Meili stays the turnkey pick, but SAY it is under-provisioned.
+  if (corpusSize >= PETABYTE_SCALE) {
+    return {
+      engine: "meilisearch",
+      reason: `Corpus is at genuine scale (${corpusSize.toLocaleString()} docs) but ops appetite is low → Meilisearch is only the turnkey fallback (O12); with high ops appetite the answer is OpenSearch (O13).`,
+      honestCost: "index lives largely in RAM, so at this scale RAM is the bill; test it on your own corpus before you commit.",
+      rightsizeVerdict: "under-provisioned: this corpus is at the scale where the OpenSearch ops catalog is justified (O13); raise the ops appetite or split the corpus.",
+      rejected: [...rejected, "opensearch: fits this scale, but needs a high ops appetite to run the cluster (O13)"],
+    };
+  }
+
   // 4 — the default product search box → Meilisearch (turnkey, agent-native, hybrid-on-by-default, O12).
   return {
     engine: "meilisearch",

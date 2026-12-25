@@ -101,6 +101,8 @@ export const RUNTIME_TOOLS: ToolDef[] = [
     },
     handler: async (args) => {
       const query = str(args, "query");
+      // Refuse a malformed filter: dropping it would return UNFILTERED hits that look like a filtered success.
+      if (args.filter !== undefined && args.filter !== null) str(args, "filter");
       const opts = {
         facet: optStrArray(args, "facet"),
         filter: optStr(args, "filter", "") || undefined,

@@ -34,6 +34,13 @@ describe("selectEngine (corpus-size/control decision tree, O11-O15)", () => {
     expect(huge.engine).toBe("opensearch");
   });
 
+  it("O13: genuine scale with low ops appetite is never called small or right-sized", () => {
+    const r = selectEngine({ corpusSize: 1_000_000_000 });
+    expect(r.reason).not.toMatch(/Small/);
+    expect(r.rightsizeVerdict).toMatch(/^under-provisioned/);
+    expect(r.rejected.some((x) => /fits in RAM on one box/.test(x))).toBe(false);
+  });
+
   it("O12: already on Postgres → pgvector (one fewer service, acorn's box)", () => {
     const r = selectEngine({ corpusSize: 200_000, onPostgres: true });
     expect(r.engine).toBe("postgres");

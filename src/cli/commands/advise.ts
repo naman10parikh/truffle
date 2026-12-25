@@ -11,6 +11,16 @@ import type { Command } from "commander";
 import { planFacet } from "../../core/facet-dial.js";
 import { adviseEmbedder, type IndexCap } from "../../core/embed-dims.js";
 
+/** Read a numeric option. Anything but a number from 0 to `max` is reported and fails the command: never advise on a misread input. */
+function readNumber(flag: string, raw: string, max = Number.MAX_VALUE): number | undefined {
+  const n = raw.trim() === "" ? NaN : Number(raw);
+  if (n >= 0 && n <= max) return n;
+  const range = max === Number.MAX_VALUE ? "of 0 or more" : `from 0 to ${max}`;
+  process.stderr.write(`${flag} must be a plain number ${range} (got "${raw}")\n`);
+  process.exitCode = 1;
+  return undefined;
+}
+
 /** Register the four advisory verbs. */
 export function registerAdviseCommands(program: Command): void {
   // ---- facet plan ----
@@ -22,11 +32,10 @@ export function registerAdviseCommands(program: Command): void {
     .option("--result-set <n>", "matched-set size the facet is computed over")
     .option("--json", "emit JSON", false)
     .action((field: string, opts: { cardinality: string; resultSet?: string; json: boolean }) => {
-      const plan = planFacet({
-        field,
-        cardinality: Number(opts.cardinality) || 0,
-        resultSet: opts.resultSet !== undefined ? Number(opts.resultSet) : undefined,
-      });
+      const cardinality = readNumber("--cardinality", opts.cardinality);
+      const resultSet = opts.resultSet !== undefined ? readNumber("--result-set", opts.resultSet) : undefined;
+      if (cardinality === undefined || (opts.resultSet !== undefined && resultSet === undefined)) return;
+      const plan = planFacet({ field, cardinality, resultSet });
       if (opts.json) {
         process.stdout.write(JSON.stringify(plan, null, 2) + "\n");
         return;
@@ -46,8 +55,9 @@ export function registerAdviseCommands(program: Command): void {
     .option("--surface <s>", "surface hint: autocomplete|rag|search", "search")
     .option("--json", "emit JSON", false)
     .action((opts: { mrr?: string; latencyBudget?: string; surface: string; json: boolean }) => {
-      const mrr = opts.mrr !== undefined ? Number(opts.mrr) : undefined;
-      const budget = opts.latencyBudget !== undefined ? Number(opts.latencyBudget) : undefined;
+      const mrr = opts.mrr !== undefined ? readNumber("--mrr", opts.mrr, 1) : undefined;
+      const budget = opts.latencyBudget !== undefined ? readNumber("--latency-budget", opts.latencyBudget) : undefined;
+      if ((opts.mrr !== undefined && mrr === undefined) || (opts.latencyBudget !== undefined && budget === undefined)) return;
       // O6/S6 rule: skip when retrieval is already near-perfect, OR latency can't absorb a cross-encoder pass.
       let decision: "add" | "skip" = "add";
       let reason: string;
@@ -108,11 +118,22 @@ export function registerAdviseCommands(program: Command): void {
         process.exitCode = 1;
         return;
       }
+      if (opts.filter.trim() === "") {
+        process.stderr.write("tenant key needs a non-empty --filter: an empty filter gives every tenant's documents\n");
+        process.exitCode = 1;
+        return;
+      }
+      // A blank filter restricts nothing: a key signed with it would read every tenant's documents.
+      if (opts.filter.trim() === "") {
+        process.stderr.write("--filter must be a non-empty tenant predicate\n");
+        process.exitCode = 1;
+        return;
+      }
       // The KEY rule (S7): the filter is baked into a server-signed key/token — it CANNOT be bypassed by the client.
       const guidance =
         opts.engine === "typesense"
-          ? `Typesense: derive a SCOPED SEARCH KEY via HMAC of a parent search-only key + {"filter_by":"${opts.filter}"}. The filter is embedded in the signed key — the client cannot remove it.`
-          : `Meili: mint a TENANT TOKEN signed with an API key, with searchRules {"*":{"filter":"${opts.filter}"}}. The filter rides inside the JWT — the client cannot strip it.`;
+          ? `Typesense: derive a SCOPED SEARCH KEY via HMAC of a parent search-only key + ${JSON.stringify({ filter_by: opts.filter })}. The filter is embedded in the signed key — the client cannot remove it.`
+          : `Meili: mint a TENANT TOKEN signed with an API key, with searchRules ${JSON.stringify({ "*": { filter: opts.filter } })}. The filter rides inside the JWT — the client cannot strip it.`;
       const out = { server_enforced: true, engine: opts.engine, filter: opts.filter, guidance };
       if (opts.json) {
         process.stdout.write(JSON.stringify(out, null, 2) + "\n");

@@ -66,6 +66,18 @@ export async function engineUp(engine: string): Promise<void> {
     return;
   }
 
+  // The container runs on THIS machine: boot it on the port MEILI_URL names, and refuse (before removing anything) a
+  // MEILI_URL that a local container can never answer.
+  const target = new URL(cfg.url);
+  const localHosts = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "host.docker.internal"];
+  if (target.protocol !== "http:" || !localHosts.includes(target.hostname)) {
+    throw new Error(
+      `MEILI_URL=${cfg.url} is not answering and is not a local http address, so a local container cannot serve it. ` +
+        `Start that engine, or set MEILI_URL to http://localhost:<port>.`,
+    );
+  }
+  const hostPort = target.port || "80";
+
   // Is Docker available?
   const docker = await run("docker", ["--version"]);
   if (docker.code !== 0) {
@@ -86,7 +98,7 @@ export async function engineUp(engine: string): Promise<void> {
     "--name",
     MEILI_CONTAINER,
     "-p",
-    "7700:7700",
+    `${hostPort}:7700`,
     "-e",
     `MEILI_MASTER_KEY=${cfg.masterKey}`,
     "-e",

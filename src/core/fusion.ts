@@ -32,9 +32,11 @@ export interface Tier {
 export function rrf(lists: RankList[], k: number = RRF_K): FusedHit[] {
   const scores = new Map<string, number>();
   for (const list of lists) {
+    const seen = new Set<string>(); // one term per list: a repeated id counts once, at its best rank
     for (let i = 0; i < list.length; i++) {
       const id = list[i];
-      if (id === undefined) continue;
+      if (id === undefined || seen.has(id)) continue;
+      seen.add(id);
       const rank = i + 1; // 1-based
       scores.set(id, (scores.get(id) ?? 0) + 1 / (k + rank));
     }

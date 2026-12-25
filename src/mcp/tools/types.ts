@@ -31,7 +31,8 @@ export function optStr(args: Record<string, unknown>, key: string, dflt: string)
 /** Require a number arg (accepts a numeric string too — agents often pass "500000"). */
 export function num(args: Record<string, unknown>, key: string): number {
   const v = args[key];
-  const n = typeof v === "number" ? v : Number.parseInt(String(v), 10);
+  // Number(), not parseInt: parseInt reads "2,000,000" and "2e6" as 2 instead of refusing or converting them.
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
   if (!Number.isFinite(n)) throw new Error(`'${key}' must be a number`);
   return n;
 }

@@ -34,12 +34,12 @@ import fs from "node:fs";
 // selective matcher (a non-engine edit does NOT fire), not an always-on nag.
 const PIN_PATTERNS = [
   // getmeili/meilisearch:v1.28  ·  getmeili/meilisearch:latest  ·  getmeili/meilisearch@v1.28
-  /getmeili\/meilisearch[:@]v?[\d.]+/i,
+  /getmeili\/meilisearch[:@](?:v?[\d.]+|latest)/i,
   /meilisearch[:@]v[\d.]+/i,
   // typesense/typesense:28.0  ·  typesense/typesense:27.1
-  /typesense\/typesense[:@]v?[\d.]+/i,
+  /typesense\/typesense[:@](?:v?[\d.]+|latest)/i,
   // supabase/postgres:15.x  ·  pgvector 0.8 / pgvector v0.8.0  ·  pgvector >= 0.8
-  /supabase\/postgres[:@]v?[\d.]+/i,
+  /supabase\/postgres[:@](?:v?[\d.]+|latest)/i,
   /pgvector[\s:@>=v]+[\d.]+/i,
 ];
 

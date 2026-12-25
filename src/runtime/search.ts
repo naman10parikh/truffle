@@ -16,6 +16,8 @@ import { FIXTURE_INDEX } from "./index-corpus.js";
 export interface SearchOptions {
   hybrid?: boolean;
   facet?: string[];
+  /** CLI-only: the --engine flag. Only "meili" is wired; anything else is refused, as in `truffle index`. */
+  engine?: string;
   filter?: string;
   /** Max hits. A number from the MCP, a string from the CLI (commander) — coerced to a positive integer in searchCore. */
   top?: number | string;
@@ -36,6 +38,10 @@ export interface SearchResult {
 
 /** The core search both entry points call. Throws on engine/index failure (no fabricated hits — Wave V re-runs). */
 async function searchCore(query: string, opts: SearchOptions): Promise<SearchResult> {
+  if (opts.engine !== undefined && opts.engine !== "meili") {
+    // Be honest, as index-corpus.ts is: never return Meili hits for a request that named another engine.
+    throw new Error(`engine "${opts.engine}" is not wired this wave — only meili. See HARNESS-OVERRIDES §11 for the alt paths.`);
+  }
   const client = new MeiliClient(meiliConfigFromEnv());
   if (!(await client.health())) {
     throw new Error(

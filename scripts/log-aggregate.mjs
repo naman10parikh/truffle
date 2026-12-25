@@ -49,6 +49,7 @@ for (const e of evals) {
     engine: e.engine,
     fusion: e.fusion,
     regressions: e.regressions,
+    detail: e.detail, // carries PASS/FAIL: a failed class check does not show in the scores above
   };
 }
 
@@ -63,7 +64,7 @@ if (asJson) {
   for (const [suite, v] of Object.entries(latestBySuite)) {
     process.stdout.write(
       `    [${suite}] Recall@10=${v.recall_at_10} MRR=${v.mrr} hit-rate=${v.hit_rate} ` +
-        `engine=${v.engine} fusion=${v.fusion} regressions=${v.regressions} (${v.ts})\n`,
+        `engine=${v.engine} fusion=${v.fusion} regressions=${v.regressions} (${v.ts})${v.detail ? ` ${v.detail}` : ""}\n`,
     );
   }
   if (Object.keys(latestBySuite).length === 0) process.stdout.write(`    (no eval runs yet)\n`);

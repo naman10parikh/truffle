@@ -25,7 +25,8 @@ export interface DoctorReport {
 async function doctorCore(engineUrl?: string): Promise<DoctorReport> {
   const cfg = meiliConfigFromEnv();
   const url = engineUrl ?? cfg.url;
-  const client = new MeiliClient({ url, masterKey: cfg.masterKey });
+  // engine_url is caller-supplied (UNTRUSTED over MCP): only the configured engine may receive the master key.
+  const client = new MeiliClient({ url, masterKey: url === cfg.url ? cfg.masterKey : "" });
 
   const reachable = await client.health();
   const report: DoctorReport = {

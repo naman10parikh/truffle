@@ -32,8 +32,15 @@ export function registerEngineCommand(program: Command): void {
       opsAppetite: string;
       json: boolean;
     }) => {
+      // The size is the primary routing axis: never answer for an empty corpus when the number could not be read.
+      const corpusSize = Number(opts.corpusSize);
+      if (opts.corpusSize.trim() === "" || !Number.isFinite(corpusSize) || corpusSize < 0) {
+        process.stderr.write(`--corpus-size must be a plain number, e.g. 500000 (got "${opts.corpusSize}")\n`);
+        process.exitCode = 1;
+        return;
+      }
       const input: EngineSelectInput = {
-        corpusSize: Number(opts.corpusSize) || 0,
+        corpusSize,
         multitenant: opts.multitenant,
         latencyCritical: opts.latencyCritical,
         onPostgres: opts.onPostgres,

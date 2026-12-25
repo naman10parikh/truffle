@@ -56,7 +56,8 @@ export function registerHybridCommand(program: Command): void {
       let lists: RankList[];
       try {
         lists = JSON.parse(opts.lists);
-        if (!Array.isArray(lists)) throw new Error("not an array");
+        if (!Array.isArray(lists) || !lists.every((l) => Array.isArray(l) && l.every((id) => typeof id === "string")))
+          throw new Error("not an array of string arrays");
       } catch {
         process.stderr.write("--lists must be a JSON array of string arrays\n");
         process.exitCode = 1;
@@ -75,7 +76,8 @@ export function registerHybridCommand(program: Command): void {
       if (opts.method === "tiered") {
         try {
           tiers = JSON.parse(opts.tiers);
-          if (!Array.isArray(tiers)) throw new Error("not an array");
+          if (!Array.isArray(tiers) || !tiers.every((t) => Array.isArray(t?.ids) && typeof t.boost === "number"))
+            throw new Error("not an array of {ids, boost}");
         } catch {
           process.stderr.write('--tiers must be a JSON array, e.g. \'[{"ids":["a"],"boost":100}]\'\n');
           process.exitCode = 1;
