@@ -52,7 +52,7 @@ export async function engineUp(engine: string): Promise<void> {
     // FAIL (throw → non-zero exit), don't return success: a script/CI asking for an unwired engine must not see exit 0.
     throw new Error(
       `only the Meili default is wired this wave. For the ${engine} path run a ` +
-        `container directly (e.g. \`docker run -p 8108:8108 typesense/typesense:28.0\` / \`docker run -p 5432:5432 supabase/postgres\`) ` +
+        `container directly (e.g. \`docker run -p 127.0.0.1:8108:8108 typesense/typesense:28.0\` / \`docker run -p 127.0.0.1:5432:5432 supabase/postgres\`) ` +
         `and point truffle at it via env — see HARNESS-OVERRIDES §11.`,
     );
   }
@@ -77,13 +77,16 @@ export async function engineUp(engine: string): Promise<void> {
     );
   }
   const hostPort = target.port || "80";
+  // Docker publishes a bare port to the whole network, and the default master key is public: anyone near could read or
+  // delete the documents. So only this machine gets in. host.docker.internal is the one name that needs the open port.
+  const bind = target.hostname === "host.docker.internal" ? "" : target.hostname === "[::1]" ? "[::1]:" : "127.0.0.1:";
 
   // Is Docker available?
   const docker = await run("docker", ["--version"]);
   if (docker.code !== 0) {
     throw new Error(
       `Docker not available (\`docker --version\` exited ${docker.code}). In CI the engine comes from the ` +
-        `\`services:\` block; locally install Docker, or run \`docker run -p 7700:7700 ${MEILI_IMAGE}\` manually.`,
+        `\`services:\` block; locally install Docker, or run \`docker run -p 127.0.0.1:7700:7700 ${MEILI_IMAGE}\` manually.`,
     );
   }
 
@@ -98,7 +101,7 @@ export async function engineUp(engine: string): Promise<void> {
     "--name",
     MEILI_CONTAINER,
     "-p",
-    `${hostPort}:7700`,
+    `${bind}${hostPort}:7700`,
     "-e",
     `MEILI_MASTER_KEY=${cfg.masterKey}`,
     "-e",

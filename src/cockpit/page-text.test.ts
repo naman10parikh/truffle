@@ -137,6 +137,13 @@ it("reads a note into the reader's own tags only, with links to web addresses an
   }
 });
 
+it("keeps the address and the label of a link as the note has them", () => {
+  const html = page.renderMarkdown("see [Q&A <1>](https://x.test/?a=1&b=2) and [[no such note|R&D]]");
+  expect(html).toContain('href="https://x.test/?a=1&amp;b=2"');
+  expect(html).toContain(">Q&amp;A &lt;1&gt;</a>");
+  expect(html).toContain(">R&amp;D</span>");
+});
+
 it("escapes a text so that it reads back as it was written", () => {
   const MARKS: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
   for (let i = 0; i < 1000; i++) {

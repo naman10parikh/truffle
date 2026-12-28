@@ -31,6 +31,11 @@ describe("rrf (the RRF floor, O5)", () => {
     expect(fused[0]!.score).toBe(fused[1]!.score);
   });
 
+  it("breaks a tie the same way for one accented letter in two spellings, whichever list comes first", () => {
+    const [one, two] = ["caf\u{e9}", "cafe\u{301}"];
+    expect(rrf([[one], [two]]).map((h) => h.id)).toEqual(rrf([[two], [one]]).map((h) => h.id));
+  });
+
   it("defaults k to RRF_K when omitted", () => {
     const a = rrf([["x", "y"]]);
     const b = rrf([["x", "y"]], 60);

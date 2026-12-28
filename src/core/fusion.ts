@@ -10,6 +10,11 @@ export const RRF_K = 60;
 /** A single engine's ranked result list: doc ids in descending relevance (rank 1 = first element). */
 export type RankList = string[];
 
+/** Id order for a tie. localeCompare calls two spellings of one accented letter equal, so the code units decide then. */
+function byId(a: string, b: string): number {
+  return a.localeCompare(b) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
 export interface FusedHit {
   id: string;
   /** The fused score (higher = better). For RRF this is Σ 1/(k+rank); for tiered it adds the boost weight. */
@@ -44,7 +49,7 @@ export function rrf(lists: RankList[], k: number = RRF_K): FusedHit[] {
   return [...ranks.entries()]
     // Add up in rank order: in list order, rounding can part two docs that hold the same ranks, and the tie is missed.
     .map(([id, held]) => ({ id, score: held.sort((a, b) => a - b).reduce((sum, rank) => sum + 1 / (k + rank), 0) }))
-    .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.id.localeCompare(b.id)));
+    .sort((a, b) => (b.score !== a.score ? b.score - a.score : byId(a.id, b.id)));
 }
 
 /**
@@ -60,7 +65,7 @@ export function tieredFuse(lists: RankList[], tiers: Tier[], k: number = RRF_K):
   const base = rrf(lists, k);
   return base
     .map(({ id, score }) => ({ id, score: score * (boostOf.get(id) ?? 1) }))
-    .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.id.localeCompare(b.id)));
+    .sort((a, b) => (b.score !== a.score ? b.score - a.score : byId(a.id, b.id)));
 }
 
 /** The fusion modes truffle exposes via the CLI/MCP. `weighted` is a simple linear blend (the naive alternative). */
@@ -83,5 +88,5 @@ export function weightedFuse(scoredLists: Array<Array<{ id: string; score: numbe
   }
   return [...fused.entries()]
     .map(([id, score]) => ({ id, score }))
-    .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.id.localeCompare(b.id)));
+    .sort((a, b) => (b.score !== a.score ? b.score - a.score : byId(a.id, b.id)));
 }

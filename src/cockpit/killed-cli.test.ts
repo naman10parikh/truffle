@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 
 let child: ChildProcess | undefined;
 let root = "";
+const SLOW = 30_000; // each test starts two or three programs, which can pass 5 seconds on a busy machine
 
 /** Run a copy of web/server.mjs in a temp repo, with a stand-in for the built CLI. */
 async function startCockpit(files: Record<string, string>): Promise<string> {
@@ -47,7 +48,7 @@ it("reports a killed search as a failure, not as an empty success", async () => 
   const r = (await res.json()) as { engineDown?: boolean; note?: string };
   expect(r.engineDown).toBe(true);
   expect(r.note).toContain("SIGKILL");
-});
+}, SLOW);
 
 it("hands a typed corpus size to the CLI whole, so 2,000,000 is never read as 2", async () => {
   const base = await startCockpit({ "dist/cli/index.js": "process.stdout.write(JSON.stringify(process.argv.slice(2)));" });
@@ -57,4 +58,4 @@ it("hands a typed corpus size to the CLI whole, so 2,000,000 is never read as 2"
   };
   expect(await ask("2,000,000")).toEqual(["engine", "select", "--json", "--corpus-size", "2,000,000"]);
   expect(await ask("a small shop")).toEqual(["engine", "select", "--json", "--corpus-size", "50000"]);
-});
+}, SLOW);
