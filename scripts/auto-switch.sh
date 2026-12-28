@@ -123,8 +123,10 @@ detect_exit_reason() {
     return
   fi
 
-  # Check for rate limit in output
-  if grep -qi "hit your limit\|rate limit\|usage limit\|token limit" "$session_log" 2>/dev/null; then
+  # A limit: the last line is the limit message, or a session that failed mentions one. A session that ended well and
+  # only wrote about limits has not hit one, and each restart is a paid session.
+  if tail -n 1 "$session_log" 2>/dev/null | grep -qi "hit your .*limit" ||
+    { [ "$exit_code" -ne 0 ] && grep -qi "hit your .*limit\|rate limit\|usage limit\|token limit" "$session_log" 2>/dev/null; }; then
     echo "rate-limited"
     return
   fi
@@ -147,7 +149,7 @@ detect_exit_reason() {
 # Parse rate limit wait time
 parse_rate_limit_wait() {
   local output_file="$1"
-  if grep -qi "hit your limit\|rate limit\|usage limit\|token limit" "$output_file" 2>/dev/null; then
+  if grep -qi "hit your .*limit\|rate limit\|usage limit\|token limit" "$output_file" 2>/dev/null; then
     local reset_hour
     reset_hour=$(grep -oi 'resets\s*\(at\s*\)\?[0-9]\+\s*[ap]m' "$output_file" | grep -oi '[0-9]\+\s*[ap]m' | head -1)
     if [ -n "$reset_hour" ]; then
