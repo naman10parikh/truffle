@@ -72,6 +72,10 @@ describe("deterministic tools round-trip to real results (one source of truth wi
     expect(r.fusion_note).toMatch(/floor|golden|O5/i);
   });
 
+  it("truffle_hybrid_design refuses an engine name that is only the name of an Object method", () => {
+    expect(() => TOOL_BY_NAME.get("truffle_hybrid_design")!.handler({ engine: "constructor" })).toThrow(/unknown engine/);
+  });
+
   it("truffle_facet_plan flags a high-cardinality facet as a systems problem", () => {
     const tool = TOOL_BY_NAME.get("truffle_facet_plan")!;
     const r = tool.handler({ field: "brand", cardinality: 2_000_000 }) as { safe: boolean; dials: unknown[] };
@@ -104,6 +108,13 @@ describe("deterministic tools round-trip to real results (one source of truth wi
     const r = tool.handler({ query: "filtered ANN under-return" }) as { hits: Array<{ file: string }> };
     expect(r.hits.length).toBeGreaterThan(0);
     expect(r.hits[0]!.file).toMatch(/BATTLE-TESTED-SCENARIOS/);
+  });
+
+  it("truffle_brain_search gives the default 5 hits for a limit below 1, not all but the last", () => {
+    for (const limit of [-1, 0.5, ""]) {
+      const r = TOOL_BY_NAME.get("truffle_brain_search")!.handler({ query: "search ranking the hybrid", limit }) as { hits: unknown[] };
+      expect(r.hits).toHaveLength(5);
+    }
   });
 });
 

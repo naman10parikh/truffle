@@ -54,13 +54,14 @@ async function searchCore(query: string, opts: SearchOptions): Promise<SearchRes
   // The committed query vector for hybrid (D15 — no embed API). If --hybrid but no fixture vector for this exact
   // query, fall back to BM25-alone and SAY SO in the note (honest: don't claim hybrid without a vector leg).
   const queryVectors = loadFixtureQueryVectors();
-  const vector = wantHybrid ? queryVectors[query] : undefined;
+  // Own entries only: a query such as "constructor" would find Object's own method and pass it off as a vector.
+  const vector = wantHybrid && Object.hasOwn(queryVectors, query) ? queryVectors[query] : undefined;
   const fusionMode: "hybrid" | "bm25" = wantHybrid && vector ? "hybrid" : "bm25";
 
   // `top` arrives as a string from the CLI (commander default "10") or a number from the MCP — coerce to a positive
-  // integer (Meili rejects a string limit). Falls back to 10 on a non-numeric value.
+  // integer (Meili rejects a string limit). Falls back to 10 on a non-numeric value or one below 1.
   const top = Number(opts.top);
-  const limit = Number.isFinite(top) && top > 0 ? Math.floor(top) : 10;
+  const limit = Number.isFinite(top) && top >= 1 ? Math.floor(top) : 10;
   let resp;
   try {
     resp = await client.search(FIXTURE_INDEX, {

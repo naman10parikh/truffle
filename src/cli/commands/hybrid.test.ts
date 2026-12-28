@@ -7,7 +7,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function fuse(...args: string[]): Promise<{ out: string; err: string }> {
+async function hybrid(...args: string[]): Promise<{ out: string; err: string }> {
   let out = "";
   let err = "";
   vi.spyOn(process.stdout, "write").mockImplementation((s) => {
@@ -20,9 +20,17 @@ async function fuse(...args: string[]): Promise<{ out: string; err: string }> {
   });
   const program = new Command();
   registerHybridCommand(program);
-  await program.parseAsync(["node", "truffle", "hybrid", "fuse", ...args]);
+  await program.parseAsync(["node", "truffle", "hybrid", ...args]);
   return { out, err };
 }
+const fuse = (...args: string[]) => hybrid("fuse", ...args);
+
+it("truffle hybrid design refuses an engine name that is only the name of an Object method", async () => {
+  const { out, err } = await hybrid("design", "--engine", "constructor");
+  expect(out).toBe("");
+  expect(err).toMatch(/unknown engine "constructor"/);
+  expect(process.exitCode).toBe(1);
+});
 
 describe("truffle hybrid fuse input checks", () => {
   it("rejects a flat list instead of fusing its letters", async () => {

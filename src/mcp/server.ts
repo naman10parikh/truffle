@@ -18,7 +18,6 @@
 // (P1/S9), and use POST/multi_search for complex filters (P4). Until Cluster E lands the live engine, those
 // tools return an honest not-wired result — never a fabricated hits array.
 
-import { createInterface } from "node:readline";
 import { TOOLS, TOOL_BY_NAME } from "./tools/index.js";
 
 const PROTOCOL_VERSION = "2025-06-18"; // the MCP spec version truffle's tools target (matches the fleet).
@@ -44,7 +43,7 @@ function writeError(id: number | string | null | undefined, code: number, messag
 /** Handle one parsed JSON-RPC request. Notifications (no id) get no response per the spec. Async: truffle's
  *  engine-touching handlers dynamically import the E runtime, so tools/call must await the handler. */
 async function handle(req: JsonRpcRequest): Promise<void> {
-  const isNotification = req.id === undefined;
+  if (req.id === undefined) return; // a notification gets no answer, whatever its method, so no tool runs for it
 
   switch (req.method) {
     case "initialize": {
@@ -56,13 +55,8 @@ async function handle(req: JsonRpcRequest): Promise<void> {
       return;
     }
 
-    case "notifications/initialized":
-    case "initialized":
-      // client handshake ack — no response.
-      return;
-
     case "ping":
-      if (!isNotification) writeResult(req.id, {});
+      writeResult(req.id, {});
       return;
 
     case "tools/list": {
@@ -100,34 +94,35 @@ async function handle(req: JsonRpcRequest): Promise<void> {
     }
 
     default:
-      if (!isNotification) writeError(req.id, ERR.METHOD_NOT_FOUND, `method not found: ${req.method}`);
+      writeError(req.id, ERR.METHOD_NOT_FOUND, `method not found: ${req.method}`);
       return;
   }
 }
 
 function main(): void {
-  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   // Track in-flight async handlers so a one-shot pipe (echo … | node server.js) does NOT exit on stdin EOF before an
   // engine-touching tool/call (truffle_search/eval/…, which await the live engine) has written its response. Without
-  // this, `close` → process.exit(0) races the async handler and the response is silently dropped — synchronous tools
+  // this, `end` → process.exit(0) races the async handler and the response is silently dropped — synchronous tools
   // (tools/list) appear to work, async ones return nothing. We exit only once stdin closed AND all handlers settled.
   let pending = 0;
   let stdinClosed = false;
   const maybeExit = (): void => {
-    if (stdinClosed && pending === 0) process.exit(0);
+    // Leave from the callback of an empty write: an answer above the pipe's 64 KB is still on its way, and exiting now cuts it.
+    if (stdinClosed && pending === 0) process.stdout.write("", () => process.exit(0));
   };
-  rl.on("line", (line) => {
+  const onLine = (line: string): void => {
     const trimmed = line.trim();
     if (trimmed.length === 0) return;
-    let req: JsonRpcRequest;
+    let req: JsonRpcRequest | null; // JSON also holds null, numbers, text and arrays: none of them is a request
     try {
-      req = JSON.parse(trimmed) as JsonRpcRequest;
+      req = JSON.parse(trimmed) as JsonRpcRequest | null;
     } catch {
       writeError(null, ERR.PARSE, "parse error: invalid JSON");
       return;
     }
-    if (req.jsonrpc !== "2.0" || typeof req.method !== "string") {
-      writeError(req.id ?? null, ERR.INVALID_REQUEST, "invalid JSON-RPC 2.0 request");
+    const id = typeof req?.id === "string" || typeof req?.id === "number" ? req.id : null; // the only ids an answer may carry
+    if (req?.jsonrpc !== "2.0" || typeof req.method !== "string" || (req.id !== undefined && req.id !== id)) {
+      writeError(id, ERR.INVALID_REQUEST, "invalid JSON-RPC 2.0 request");
       return;
     }
     // handle() is async (engine-touching tools import the E runtime); surface any unexpected rejection as an
@@ -136,14 +131,24 @@ function main(): void {
     void handle(req)
       .catch((e) => {
         const message = e instanceof Error ? e.message : String(e);
-        writeError(req.id ?? null, ERR.INTERNAL, `internal error: ${message}`);
+        writeError(id, ERR.INTERNAL, `internal error: ${message}`);
       })
       .finally(() => {
         pending--;
         maybeExit();
       });
+  };
+  // Only "\n" ends a message. readline also ends a line at U+2028 and U+2029, which JSON allows inside a string: it cut
+  // such a request in two, and its caller never got an answer.
+  let unread = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk: string) => {
+    const lines = (unread + chunk).split("\n");
+    unread = lines.pop() ?? "";
+    lines.forEach(onLine);
   });
-  rl.on("close", () => {
+  process.stdin.on("end", () => {
+    onLine(unread); // a last message without its "\n"
     stdinClosed = true;
     maybeExit();
   });

@@ -48,3 +48,13 @@ it("reports a killed search as a failure, not as an empty success", async () => 
   expect(r.engineDown).toBe(true);
   expect(r.note).toContain("SIGKILL");
 });
+
+it("hands a typed corpus size to the CLI whole, so 2,000,000 is never read as 2", async () => {
+  const base = await startCockpit({ "dist/cli/index.js": "process.stdout.write(JSON.stringify(process.argv.slice(2)));" });
+  const ask = async (query: string): Promise<unknown> => {
+    const res = await fetch(`${base}/api/ask`, { method: "POST", body: JSON.stringify({ mode: "engine", query }) });
+    return ((await res.json()) as { result: unknown }).result;
+  };
+  expect(await ask("2,000,000")).toEqual(["engine", "select", "--json", "--corpus-size", "2,000,000"]);
+  expect(await ask("a small shop")).toEqual(["engine", "select", "--json", "--corpus-size", "50000"]);
+});

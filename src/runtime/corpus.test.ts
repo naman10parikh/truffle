@@ -3,7 +3,10 @@
 // Pure, deterministic, no engine — the data layer the acceptance test rides on. A parsing/vector-attach bug here
 // would silently mis-index, so these guard the fixture pipeline.
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, onTestFinished } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadCorpus, loadFixtureEmbeddings, loadFixtureQueryVectors, loadGoldenExpectations, FIXTURE_DIMS, defaultCorpusDir } from "./corpus.js";
 
 describe("fixture corpus loader (E2)", () => {
@@ -23,6 +26,13 @@ describe("fixture corpus loader (E2)", () => {
       expect(d.vector, `doc ${d.id} must have a committed fixture vector`).toBeDefined();
       expect(d.vector!.length).toBe(FIXTURE_DIMS);
     }
+  });
+
+  it("reads the frontmatter of a file that starts with a byte-order mark, and gives a vector only to a fixture id", () => {
+    const dir = mkdtempSync(join(tmpdir(), "truffle-corpus-"));
+    onTestFinished(() => rmSync(dir, { recursive: true }));
+    writeFileSync(join(dir, "notes.md"), "\u{feff}---\r\nid: constructor\r\ncategory: docs\r\ntitle: Classes\r\n---\r\nBody text.\r\n");
+    expect(loadCorpus(dir)).toEqual([{ id: "constructor", category: "docs", title: "Classes", body: "Body text." }]);
   });
 
   it("loads the committed per-doc + per-query fixture embeddings", () => {

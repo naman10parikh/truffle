@@ -136,7 +136,7 @@ export function brainSearch(query: string, brainDir: string, limit = 5): BrainHi
   return scored
     .filter((h) => h.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .slice(0, limit >= 1 ? limit : 5); // below 1 is no limit, so the default: slice(0, -1) would return all but the last
 }
 
 /** Resolve the canonical brain dir relative to the repo root (the package's own brain/). */

@@ -37,7 +37,7 @@ export function registerHybridCommand(program: Command): void {
     .description("emit the copy-paste hybrid query template for an engine")
     .requiredOption("--engine <e>", "meili|typesense|es|postgres")
     .action((opts: { engine: string }) => {
-      const t = HYBRID_TEMPLATES[opts.engine];
+      const t = Object.hasOwn(HYBRID_TEMPLATES, opts.engine) ? HYBRID_TEMPLATES[opts.engine] : undefined;
       if (!t) {
         process.stderr.write(`unknown engine "${opts.engine}" — one of: ${Object.keys(HYBRID_TEMPLATES).join(", ")}\n`);
         process.exitCode = 1;
