@@ -238,9 +238,8 @@ async function apiAsk(res, body) {
     // engine select — deterministic, no engine. We treat the free-text query as a corpus-size guess is wrong;
     // instead the SPA sends structured flags. Here we accept either a numeric corpus size or pass-through flags.
     const args = ["engine", "select", "--json"];
-    const n = parseInt(query, 10);
-    if (Number.isFinite(n)) args.push("--corpus-size", String(n));
-    else args.push("--corpus-size", "50000"); // a sensible default if they typed prose
+    // Text that starts as a number goes to the CLI whole, which refuses "2,000,000" by name: parseInt read it as 2.
+    args.push("--corpus-size", /^\s*[-+.\d]/.test(query) ? query : "50000"); // a sensible default if they typed prose
     if (parsed.multitenant) args.push("--multitenant");
     if (parsed.latencyCritical) args.push("--latency-critical");
     if (parsed.onPostgres) args.push("--on-postgres");

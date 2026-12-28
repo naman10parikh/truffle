@@ -83,14 +83,14 @@ export function loadCorpus(corpusDir: string, repoRoot: string = process.cwd()):
     .sort();
   const docs: CorpusDoc[] = [];
   for (const f of files) {
-    const raw = readFileSync(join(corpusDir, f), "utf8");
+    // Some Windows editors start a UTF-8 file with a byte-order mark. Left in, it hides the frontmatter, id included.
+    const raw = readFileSync(join(corpusDir, f), "utf8").replace(/^\u{feff}/u, "");
     const { meta, body } = parseFrontmatter(raw);
     const id = meta.id ?? f.replace(/\.md$/, "");
     const category = meta.category ?? "uncategorized";
     const title = meta.title ?? id;
     const doc: CorpusDoc = { id, category, title, body };
-    const vec = embeddings[id];
-    if (vec) doc.vector = vec;
+    if (Object.hasOwn(embeddings, id)) doc.vector = embeddings[id];
     docs.push(doc);
   }
   return docs;

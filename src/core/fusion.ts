@@ -30,7 +30,7 @@ export interface Tier {
  * This is the FLOOR (O5) — correct, robust, score-scale-free, but only the baseline. Tune with `tieredFuse`.
  */
 export function rrf(lists: RankList[], k: number = RRF_K): FusedHit[] {
-  const scores = new Map<string, number>();
+  const ranks = new Map<string, number[]>();
   for (const list of lists) {
     const seen = new Set<string>(); // one term per list: a repeated id counts once, at its best rank
     for (let i = 0; i < list.length; i++) {
@@ -38,11 +38,12 @@ export function rrf(lists: RankList[], k: number = RRF_K): FusedHit[] {
       if (id === undefined || seen.has(id)) continue;
       seen.add(id);
       const rank = i + 1; // 1-based
-      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + rank));
+      ranks.set(id, [...(ranks.get(id) ?? []), rank]);
     }
   }
-  return [...scores.entries()]
-    .map(([id, score]) => ({ id, score }))
+  return [...ranks.entries()]
+    // Add up in rank order: in list order, rounding can part two docs that hold the same ranks, and the tie is missed.
+    .map(([id, held]) => ({ id, score: held.sort((a, b) => a - b).reduce((sum, rank) => sum + 1 / (k + rank), 0) }))
     .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.id.localeCompare(b.id)));
 }
 

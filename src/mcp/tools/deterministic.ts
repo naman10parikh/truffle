@@ -10,7 +10,7 @@ import { rrf, tieredFuse, type RankList, type Tier } from "../../core/fusion.js"
 import { planFacet } from "../../core/facet-dial.js";
 import { adviseEmbedder, type IndexCap } from "../../core/embed-dims.js";
 import { runBrainSearch } from "../../cli/commands/brain.js";
-import { num, optNum, optBool, optStr, str } from "./types.js";
+import { num, optNum, optNumStrict, optBool, optStr, str } from "./types.js";
 import type { ToolDef } from "./types.js";
 
 // Per-engine hybrid query templates — kept in lockstep with src/cli/commands/hybrid.ts (JTBD-2.7). Duplicated
@@ -40,8 +40,8 @@ const HYBRID_TEMPLATES: Record<string, { template: string; fusionNote: string }>
 
 /** The reranker ADD/SKIP rule (O6/S6) — identical logic to `truffle rerank advise`, returned as structured JSON. */
 function rerankAdvise(args: Record<string, unknown>): { decision: "add" | "skip"; reason: string; model?: string } {
-  const mrr = optNum(args, "mrr_at_5");
-  const budget = optNum(args, "latency_budget_ms");
+  const mrr = optNumStrict(args, "mrr_at_5", 1);
+  const budget = optNumStrict(args, "latency_budget_ms");
   const surface = optStr(args, "surface", "search");
   if (mrr !== undefined && mrr > 0.85) {
     return { decision: "skip", reason: `MRR@5 is already ${mrr} (> 0.85) — reranking a near-perfect set is pure latency cost (O6/S6).` };
@@ -119,7 +119,7 @@ export const DETERMINISTIC_TOOLS: ToolDef[] = [
     },
     handler: (args) => {
       const engine = str(args, "engine");
-      const t = HYBRID_TEMPLATES[engine];
+      const t = Object.hasOwn(HYBRID_TEMPLATES, engine) ? HYBRID_TEMPLATES[engine] : undefined;
       if (!t) throw new Error(`unknown engine "${engine}" — one of: ${Object.keys(HYBRID_TEMPLATES).join(", ")}`);
       return { engine, query_template: t.template, fusion_note: t.fusionNote };
     },
@@ -138,7 +138,7 @@ export const DETERMINISTIC_TOOLS: ToolDef[] = [
       required: ["field", "cardinality"],
     },
     handler: (args) =>
-      planFacet({ field: str(args, "field"), cardinality: num(args, "cardinality"), resultSet: optNum(args, "result_set") }),
+      planFacet({ field: str(args, "field"), cardinality: num(args, "cardinality"), resultSet: optNumStrict(args, "result_set") }),
   },
   {
     name: "truffle_rerank_advise",

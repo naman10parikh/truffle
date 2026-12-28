@@ -28,13 +28,18 @@ export function optStr(args: Record<string, unknown>, key: string, dflt: string)
   return typeof v === "string" ? v : dflt;
 }
 
-/** Require a number arg (accepts a numeric string too — agents often pass "500000"). */
-export function num(args: Record<string, unknown>, key: string): number {
+/** Require a number arg from 0 to `max`, the CLI's rule (accepts a numeric string too — agents often pass "500000"). */
+export function num(args: Record<string, unknown>, key: string, max = Number.MAX_VALUE): number {
   const v = args[key];
   // Number(), not parseInt: parseInt reads "2,000,000" and "2e6" as 2 instead of refusing or converting them.
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
-  if (!Number.isFinite(n)) throw new Error(`'${key}' must be a number`);
+  if (!(n >= 0 && n <= max)) throw new Error(`'${key}' must be a number ${max === Number.MAX_VALUE ? "of 0 or more" : `from 0 to ${max}`}`);
   return n;
+}
+
+/** Optional number arg that advice rests on: one that is given but unreadable is refused, as the CLI does, never ignored. */
+export function optNumStrict(args: Record<string, unknown>, key: string, max?: number): number | undefined {
+  return args[key] === undefined || args[key] === null ? undefined : num(args, key, max);
 }
 
 /** Optional number arg; returns undefined when absent/unparseable (the "no value" path the cores expect). */

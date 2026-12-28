@@ -24,6 +24,13 @@ describe("rrf (the RRF floor, O5)", () => {
     expect(fused[0]!.score).toBeGreaterThan(fused[2]!.score);
   });
 
+  it("breaks a tie by id over three lists too, where rounding used to part it", () => {
+    // c holds ranks 1, 8 and 2; e holds ranks 2, 1 and 8: the same three terms, so a tie.
+    const fused = rrf([["c", "e"], ["e", "f", "g", "h", "i", "j", "k", "c"], ["f", "c", "g", "h", "i", "j", "k", "e"]]);
+    expect(fused.slice(0, 2).map((h) => h.id)).toEqual(["c", "e"]);
+    expect(fused[0]!.score).toBe(fused[1]!.score);
+  });
+
   it("defaults k to RRF_K when omitted", () => {
     const a = rrf([["x", "y"]]);
     const b = rrf([["x", "y"]], 60);
