@@ -9,15 +9,16 @@ import { fileURLToPath } from "node:url";
 
 const SCRIPT = fileURLToPath(new URL("../../scripts/auto-switch.sh", import.meta.url));
 
-// Stands in for claude: a degraded signal is written during its first run, later runs just finish.
+// Stands in for claude: a degraded signal is written during its first run, or it says SAYS. Later runs just finish.
 const STUB = `#!/bin/bash
 echo run >> "$CALLS"
 if [ "$(wc -l < "$CALLS")" -eq 1 ]; then
   if [ "$FROM" = "other" ]; then
     echo "context-degraded" > "$SHARED_SIGNAL"
-  else
+  elif [ "$FROM" = "own" ]; then
     echo "context-degraded" > "\${CLAUDE_SESSION_SIGNAL:-/dev/null}"
   fi
+  echo "$SAYS"
 fi
 exit 0
 `;
@@ -30,7 +31,7 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function sessionsStarted(from: "own" | "other"): number {
+function sessionsStarted(from: "own" | "other" | "none", says = ""): number {
   const shared = join(dir, "tmp");
   const bin = join(dir, "bin");
   const calls = join(dir, "calls");
@@ -39,6 +40,7 @@ function sessionsStarted(from: "own" | "other"): number {
   // Point the copy at a private /tmp, so the test never signals a real loop on this machine.
   writeFileSync(script, readFileSync(SCRIPT, "utf8").replaceAll('"/tmp/', `"${shared}/`));
   writeFileSync(join(bin, "claude"), STUB, { mode: 0o755 });
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\n", { mode: 0o755 }); // no real waiting
 
   const run = spawnSync("bash", [script], {
     env: {
@@ -46,6 +48,7 @@ function sessionsStarted(from: "own" | "other"): number {
       PATH: `${bin}:${process.env.PATH}`,
       CALLS: calls,
       FROM: from,
+      SAYS: says,
       SHARED_SIGNAL: join(shared, "claude-session-signal"),
     },
     timeout: 25000,
@@ -61,5 +64,13 @@ describe("scripts/auto-switch.sh", () => {
 
   it("starts a fresh session when its own session degrades", () => {
     expect(sessionsStarted("own")).toBe(2);
+  }, 30000);
+
+  it("stops after a finished job that only wrote about a limit", () => {
+    expect(sessionsStarted("none", "Added the rate limit to the API.")).toBe(1);
+  }, 30000);
+
+  it("starts again after a session that hit its limit", () => {
+    expect(sessionsStarted("none", "You've hit your session limit")).toBe(2);
   }, 30000);
 });
