@@ -66,6 +66,21 @@ function sendText(res, status, text, type = "text/plain; charset=utf-8") {
   res.end(text);
 }
 
+// --- who may ask. 127.0.0.1 keeps other computers out, but not the websites open in the same browser. ---
+// One can point its own name at 127.0.0.1 (its requests keep that name as Host) or send a request here (the browser adds
+// Origin and Sec-Fetch-Site). So the Host must name this Mac, and only the cockpit's own page may use the API.
+// curl and scripts send neither header and still work.
+const OWN_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+
+// Why a request is refused, or null. A plain GET of the page itself may come from a link anywhere.
+function refusal(req, path) {
+  const { host = "", origin, "sec-fetch-site": site = "none" } = req.headers;
+  if (!OWN_HOST.test(host)) return "unknown host";
+  if ((req.method === "GET" || req.method === "HEAD") && !path.startsWith("/api/")) return null;
+  const own = (origin === undefined || origin === `http://${host}`) && (site === "same-origin" || site === "none");
+  return own ? null : "request from another site";
+}
+
 // Run the `truffle` CLI (the same binary agents use). Resolves {code, stdout, stderr}; never throws.
 function runTruffle(args, timeoutMs = 20_000) {
   return new Promise((resolve) => {
@@ -297,6 +312,8 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${PORT}`); // throws on a path such as `//`
     const path = url.pathname;
+    const refused = refusal(req, path);
+    if (refused) return sendJson(res, 403, { error: refused });
     if (req.method === "GET" && path === "/api/brain/list") return await apiBrainList(res);
     if (req.method === "GET" && path === "/api/brain/doc") return await apiBrainDoc(res, url.searchParams.get("file"));
     if (req.method === "GET" && path === "/api/brain/search") return apiBrainSearch(res, url.searchParams.get("q"));

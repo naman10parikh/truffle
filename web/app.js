@@ -227,7 +227,7 @@ $("#brain-search-input").addEventListener("input", (e) => {
         (h) =>
           `<div class="brain-search-hit" data-file="${esc(h.file)}"><span class="hit-score">${h.score.toFixed(2)}</span><span class="hit-file">${esc(
             h.file.replace(/\.md$/, "")
-          )}</span> <span class="muted">:${h.line}</span><span class="hit-excerpt">${esc(h.excerpt)}</span></div>`
+          )}</span> <span class="muted">:${esc(h.line)}</span><span class="hit-excerpt">${esc(h.excerpt)}</span></div>`
       )
       .join("");
     $$(".brain-search-hit[data-file]", box).forEach((d) =>
@@ -261,7 +261,7 @@ async function loadRuns() {
       const engine = run.engine ? esc(run.engine) : "—";
       const when = run.ts || run.time || run.job || "";
       const what = run.step || run.suite || run.tool || run.job || "—";
-      const dur = run.duration_ms !== undefined ? run.duration_ms + "ms" : run.duration !== undefined ? esc(String(run.duration)) : "—";
+      const dur = run.duration_ms !== undefined ? esc(run.duration_ms) + "ms" : run.duration !== undefined ? esc(String(run.duration)) : "—";
       return `<tr><td class="mono">${esc(String(when)).slice(0, 24)}</td><td>${esc(String(what))}</td><td>${engine}</td><td>${fusion}</td><td>${verdict}</td><td class="mono">${dur}</td><td class="mono">${run.model ? esc(run.model) : "—"}</td></tr>`;
     })
     .join("");
@@ -378,7 +378,7 @@ function renderAsk(r) {
     return r.hits
       .map(
         (h) =>
-          `<div class="hit-card"><div class="hit-head"><span class="hit-id">${esc(h.file.replace(/\.md$/, ""))}:${h.line}</span><span class="hit-score">${h.score.toFixed(
+          `<div class="hit-card"><div class="hit-head"><span class="hit-id">${esc(h.file.replace(/\.md$/, ""))}:${esc(h.line)}</span><span class="hit-score">${h.score.toFixed(
             3
           )}</span></div><div class="hit-body">${esc(h.excerpt)}</div></div>`
       )
@@ -417,7 +417,7 @@ function renderAsk(r) {
     if (res.facets) {
       for (const [field, dist] of Object.entries(res.facets)) {
         html += `<div class="facets-line">facet <strong>${esc(field)}</strong>: ${Object.entries(dist)
-          .map(([v, c]) => `<span class="fv">${esc(v)}=${c}</span>`)
+          .map(([v, c]) => `<span class="fv">${esc(v)}=${esc(c)}</span>`)
           .join("")}</div>`;
       }
     }
