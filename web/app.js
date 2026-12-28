@@ -30,18 +30,20 @@ function resolveWikilink(target) {
 
 function inlineMd(text) {
   let s = esc(text);
+  // s is escaped already, so a second esc() would break a link that holds &. Only the tag of a wikilink can add new marks.
+  const marks = (part) => part.replace(/[<>"']/g, esc);
   // wikilinks first (before other inline) — [[a|b]] or [[a]]
   s = s.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
     const [target, alias] = inner.split("|");
     const file = resolveWikilink(target);
     const label = (alias || target).trim();
-    if (file) return `<a class="wikilink" data-file="${esc(file)}">${esc(label)}</a>`;
-    return `<span class="wikilink" style="border:none;cursor:default;color:var(--amber-soft)">${esc(label)}</span>`;
+    if (file) return `<a class="wikilink" data-file="${esc(file)}">${label}</a>`;
+    return `<span class="wikilink" style="border:none;cursor:default;color:var(--amber-soft)">${label}</span>`;
   });
   // markdown links [text](url)
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, t, u) => {
     const safe = /^https?:\/\//.test(u) ? u : "#";
-    return `<a class="wikilink" href="${esc(safe)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+    return `<a class="wikilink" href="${marks(safe)}" target="_blank" rel="noopener">${marks(t)}</a>`;
   });
   // inline code
   s = s.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);

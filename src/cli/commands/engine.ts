@@ -77,7 +77,7 @@ export function registerEngineCommand(program: Command): void {
         // The sandbox module itself is missing (would only happen pre-E4 / a broken build) — the honest not-wired note.
         process.stderr.write(
           `truffle engine up --engine ${opts.engine}: the ephemeral-engine lifecycle (src/sandbox/engine-up.ts) ` +
-            `is the E4 sandbox component and is not wired yet. Use \`docker run -p 7700:7700 getmeili/meilisearch:v1.28\` meanwhile.\n`,
+            `is the E4 sandbox component and is not wired yet. Use \`docker run -p 127.0.0.1:7700:7700 getmeili/meilisearch:v1.28\` meanwhile.\n`,
         );
         process.exitCode = 2;
         return;
