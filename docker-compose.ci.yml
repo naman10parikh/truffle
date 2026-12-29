@@ -14,19 +14,19 @@ services:
       MEILI_MASTER_KEY: masterKey
       MEILI_NO_ANALYTICS: "true"
     ports:
-      - "7700:7700"
+      - "127.0.0.1:7700:7700"
 
   postgres: # the acorn-owned pgvector path (G4 filtered-ANN retrieval semantics — truffle owns the iterative-scan SETTING, acorn owns the DB)
     image: supabase/postgres:15.8.1.135
     environment:
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   typesense: # the alt engine (latency/multitenancy) — driven via REST (no official MCP/CLI, P3); documented-not-default
     image: typesense/typesense:28.0
     command: "--data-dir /data --api-key=xyz --enable-cors"
     ports:
-      - "8108:8108"
+      - "127.0.0.1:8108:8108"
     volumes:
       - /tmp/truffle-typesense-data:/data
