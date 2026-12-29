@@ -16,6 +16,7 @@ import { MeiliClient, meiliConfigFromEnv } from "../runtime/meili-client.js";
 /** The pinned Meili image — identical to the CI `services:` block (PLAN §5). doctor feature-detects the version. */
 export const MEILI_IMAGE = "getmeili/meilisearch:v1.28";
 const MEILI_CONTAINER = "truffle-meili";
+const PUBLIC_KEYS = ["", "masterKey"]; // no key at all, and the default that anyone can read in this repository
 
 /** Run a command, resolving with {code, stdout, stderr}. Never throws on a non-zero exit (caller decides). */
 function run(cmd: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -63,6 +64,15 @@ export async function engineUp(engine: string): Promise<void> {
   // Already healthy? (CI services: block, or a previous boot) — short-circuit, no Docker needed.
   if (await client.health()) {
     process.stdout.write(`Meili already healthy at ${cfg.url} — reusing it (no container started).\n`);
+    // A container that an older truffle started listens on every address of this machine, until someone removes it.
+    const { stdout } = await run("docker", ["port", MEILI_CONTAINER, "7700"]);
+    const wanted = new URL(cfg.url).hostname === "host.docker.internal" && !PUBLIC_KEYS.includes(cfg.masterKey);
+    if (/^(?:0\.0\.0\.0|\[?::\]?):\d+\s*$/m.test(stdout) && !wanted) {
+      process.stderr.write(
+        `WARNING: your whole network can reach the container ${MEILI_CONTAINER}. To close it, run \`docker rm -f ${MEILI_CONTAINER}\` and then ` +
+          `\`truffle engine up\`. That removes what it has indexed, so index your documents again.\n`,
+      );
+    }
     return;
   }
 
@@ -74,6 +84,12 @@ export async function engineUp(engine: string): Promise<void> {
     throw new Error(
       `MEILI_URL=${cfg.url} is not answering and is not a local http address, so a local container cannot serve it. ` +
         `Start that engine, or set MEILI_URL to http://localhost:<port>.`,
+    );
+  }
+  if (target.hostname === "host.docker.internal" && PUBLIC_KEYS.includes(cfg.masterKey)) {
+    throw new Error(
+      `MEILI_URL=${cfg.url} needs a port that your whole network can reach, and the default master key is public. ` +
+        `Set MEILI_MASTER_KEY to a secret of your own first.`,
     );
   }
   const hostPort = target.port || "80";
