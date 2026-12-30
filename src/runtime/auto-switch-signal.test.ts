@@ -12,6 +12,7 @@ const SCRIPT = fileURLToPath(new URL("../../scripts/auto-switch.sh", import.meta
 // Stands in for claude: a degraded signal is written during its first run, or it says SAYS. Later runs just finish.
 const STUB = `#!/bin/bash
 echo run >> "$CALLS"
+echo "$CLAUDE_CODE_RETRY_WATCHDOG" > "$CALLS.waits"
 if [ "$(wc -l < "$CALLS")" -eq 1 ]; then
   if [ "$FROM" = "other" ]; then
     echo "context-degraded" > "$SHARED_SIGNAL"
@@ -68,6 +69,11 @@ describe("scripts/auto-switch.sh", () => {
 
   it("stops after a finished job that only wrote about a limit", () => {
     expect(sessionsStarted("none", "Added the rate limit to the API.")).toBe(1);
+  }, 30000);
+
+  it("tells a session to wait at a usage limit, so it keeps its place", () => {
+    sessionsStarted("none");
+    expect(readFileSync(join(dir, "calls.waits"), "utf8")).toBe("1\n");
   }, 30000);
 
   it("starts again after a session that hit its limit", () => {
