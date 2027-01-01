@@ -97,7 +97,7 @@ node dist/cli/index.js rerank advise --mrr 0.9 --latency-budget 50  # skip: MRR@
 node dist/cli/index.js facet plan brand --cardinality 50000         # the facet-at-scale dials, in order
 node dist/cli/index.js tenant key --filter "tenant_id:=42" --engine typesense   # how to mint a scoped key the client cannot strip
 node dist/cli/index.js brain search "rrf floor"                     # BM25 over the brain: RRF is the floor, not the finish
-pnpm test && pnpm eval                                              # 50 tests; 16/16 decision and L1 checks
+pnpm test && pnpm eval                                              # the unit tests; 16/16 decision and L1 checks
 ```
 
 These run offline at no cost. `index`, `search` and the retrieval half of `eval` need a reachable Meilisearch: `node dist/cli/index.js engine up --engine meili` boots one in Docker (it reads `MEILI_URL`, default `http://localhost:7700`), and without one `search` says so instead of inventing hits.
