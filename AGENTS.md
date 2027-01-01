@@ -177,7 +177,8 @@ Gotchas:
 - `--facet` and `--filter` work only on `category` and `id`, the two fields declared as filterable.
 - `eval/golden/golden-tasks.json` marks G4, G8 and G9 as blocking, but `eval/eval.mjs` has no check with those ids. Do not
   report them as passed.
-- No test covers `src/cli/`. After a CLI change, run the built command and read its output.
+- The tests in `src/cli/commands/` cover `advise`, `engine`, `hybrid` and the runtime check, not every command. After a
+  CLI change, run the built command and read its output.
 
 Done means: `pnpm build && pnpm test && pnpm eval` passes. For a change to indexing, search, ranking or the eval,
 `bash scripts/acceptance-local.sh` must also end with `ACCEPTANCE PASS`. That script prefers a `truffle` on your PATH, so
