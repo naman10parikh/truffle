@@ -177,7 +177,7 @@ Gotchas:
 - `--facet` and `--filter` work only on `category` and `id`, the two fields declared as filterable.
 - `eval/golden/golden-tasks.json` marks G4, G8 and G9 as blocking, but `eval/eval.mjs` has no check with those ids. Do not
   report them as passed.
-- The tests in `src/cli/commands/` cover `facet`, `rerank`, `tenant`, `engine select` and `hybrid`, not every command. After a
+- The tests in `src/cli/commands/` cover `facet`, `rerank`, `tenant`, `engine select`, `hybrid`, `route run` and the `--engine` check of `search`, not every command. After a
   CLI change, run the built command and read its output.
 
 Done means: `pnpm build && pnpm test && pnpm eval` passes. For a change to indexing, search, ranking or the eval,
