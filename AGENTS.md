@@ -7,7 +7,7 @@
 ## What truffle does
 
 truffle takes a query and returns the **right ordered results** — typo-tolerant, faceted, relevance-ranked,
-via hybrid (BM25 + vector) — and proves it with a golden-query eval that catches silent regressions. It picks
+via BM25 (hybrid only on the fixtures) — and proves it with a golden-query eval that catches silent regressions. It picks
 the right engine for the corpus-size/control question (Meilisearch default; Typesense for
 latency/multitenancy; Postgres+pgvector for "one fewer service"; Algolia / ES / OpenSearch only when
 justified), designs the hybrid query + fusion, tunes relevance (RRF floor → tiered boost → reranker), gets
@@ -82,19 +82,19 @@ The CLI command tree and the MCP `truffle_*` tool list are the two reachable sur
 every capability via CLI **and** MCP; today `hybrid fuse`, `engine up` and `route run` are CLI only). The cockpit (`scripts/serve.sh`) is a local view for people.
 
 ### CLI (`truffle --help`)
-Every command exits 0 on success / non-zero on violation; `--json` works on every command except `index`, `engine up`, `hybrid design` and `hybrid fuse` (which always prints JSON).
+Every command exits 0 on success / non-zero on violation. A bad option value can run as the default; `--json` works on every command except `index`, `engine up`, `hybrid design` and `hybrid fuse` (which always prints JSON).
 
 - `truffle index <path>` — index the `*.md` files directly inside one folder, one document per file (no chunking, no embedding); Meili only; polls the task queue until searchable. **It clears the single index `truffle_fixture` first**, whatever `MEILI_URL` points at. (half of THE acceptance bar)
 - `truffle search "<query>"` — keyword (BM25) search by default: typo-tolerant, faceted, ranked hits + a relevance note; `--facet` `--filter` `--hybrid` `--top` `--json`. `--hybrid` adds the vector leg only for the exact queries in `fixtures/vectors/queries.json`. Any other query runs keyword-only, and `fusion_mode` and the note say so. No live embedder is wired, so `index --hybrid` works only on the fixture corpus.
 - `truffle engine select` — corpus-size/control decision tree → engine + honest cost + right-size verdict; `--corpus-size` `--multitenant` `--latency-critical` `--on-postgres`.
 - `truffle engine up` — boot a local Meilisearch in Docker, or reuse one that already answers at `MEILI_URL`. Only `meili` is wired: `--engine typesense` or `postgres` exits non-zero with a `docker run` hint.
-- `truffle hybrid design --engine <e>` — emit the copy-paste hybrid query template (Meili semanticRatio / Typesense auto-fuse / ES rrf retriever / Postgres two-CTE RRF SQL).
+- `truffle hybrid design --engine <e>` — emit a hybrid query template to fill in (Meili semanticRatio / Typesense auto-fuse / ES rrf retriever / Postgres two-CTE RRF SQL).
 - `truffle hybrid fuse --method <rrf|tiered> --lists '[["a","b"],["b","a"]]'` — compute/emit the fusion (RRF k≈60 floor; tiered boost 100×/10×/0.1×). `tiered` also needs `--tiers '[{"ids":["a"],"boost":100}]'`; without it nothing is boosted. Any other method name silently runs RRF.
-- `truffle facet plan <field> --cardinality <n>` — facet-at-scale dials: cardinality reduction, count-cap "500+", terminate_after/size:0, sampling, multi-select exclusion.
+- `truffle facet plan <field> --cardinality <n>` — facet-at-scale dials: cardinality reduction, count-cap "500+", terminate_after/size:0, sampling (`--result-set` above 100000), multi-select exclusion.
 - `truffle rerank advise --mrr <x> --latency-budget <ms>` — ADD or SKIP a reranker (skip if MRR@5>0.85 or latency can't absorb +100-500ms); Cohere managed / bge-on-GPU.
-- `truffle embed advise --corpus <path> --index-cap <2000|4000>` — shortlist embedder via MTEB, flag dims-vs-HNSW-cap (Matryoshka-truncate), insist on a domain golden-set eval.
+- `truffle embed advise --index-cap <2000|4000>` — print a fixed embedder shortlist (it never reads `--corpus`), flag dims-vs-HNSW-cap (Matryoshka-truncate), insist on a domain golden-set eval.
 - `truffle tenant key --filter "<predicate>" --engine <typesense|meili>` — print how to mint a SERVER-ENFORCED scoped key / tenant token for this filter (never the client filter). It returns guidance text, not a usable key.
-- `truffle eval [--suite golden|version-bump]` — the golden-query pyramid (+ the typo/lexical-ID/hybrid-scoring regression suite); Recall@10/MRR/hit-rate; per-query regression. (THE relevance proof)
+- `truffle eval [--suite golden|version-bump]` — the golden-query pyramid (+ the typo/lexical-ID/hybrid-scoring regression suite); Recall@10/MRR/hit-rate; per-query regression of hybrid against BM25, not an earlier run.
 - `truffle doctor` — probes Meilisearch only: is it reachable (`GET /health`) and which version (`GET /version`). The pgvector, attribute, RAM and write-model lines are fixed reminders, not measurements of your system.
 - `truffle route run` — checks that the index, search and eval runtimes load, in that order, and logs each check. It does not run the steps, so an `ok` is not a passed eval.
 - `truffle brain search "<q>"` — BM25 over `brain/*.md` (the Memory component; the in-house-BM25 case, kept on purpose).
@@ -140,7 +140,7 @@ truffle's server in another repo's `.mcp.json` all the time. Use it one of three
    ```
    then `tools/call truffle_search {"query":"kubernetes"}` → a `hits` array **+ a `relevance_note`** (truffle's own
    trusted commentary on what was fused). Proven round-trip (Wave-B G2): `isError:false`, `hits[]` length 2,
-   `relevance_note` present, engine-agnostic. The 7 deterministic tools work with no engine; the 4 engine-touching
+   `relevance_note` present, Meilisearch only. The 7 deterministic tools work with no engine; the 4 engine-touching
    tools (`truffle_index`/`truffle_search`/`truffle_eval`/`truffle_doctor`) need a reachable Meili and never
    fabricate a `hits` array. **When the engine is down, the first three return `{wired: true, error}` and `truffle_doctor`
    returns `reachable: false`, all with `isError: false`.** Check those fields before you trust a result.
@@ -152,7 +152,7 @@ downstream — the caller wires those separately.
 ## Brain
 
 truffle's expertise lives in `brain/` (6 Wave-R artifacts + MOC), BM25-searchable via `truffle brain search`.
-This is the in-house-BM25 case kept on purpose (a few hundred offline notes — the litmus test says keep BM25,
+This is the in-house-BM25 case kept on purpose (a few offline files — the litmus test says keep BM25,
 don't stand up Meili for the brain itself).
 
 ## Develop and test
@@ -177,7 +177,7 @@ Gotchas:
 - `--facet` and `--filter` work only on `category` and `id`, the two fields declared as filterable.
 - `eval/golden/golden-tasks.json` marks G4, G8 and G9 as blocking, but `eval/eval.mjs` has no check with those ids. Do not
   report them as passed.
-- The tests in `src/cli/commands/` cover `advise`, `engine`, `hybrid` and the runtime check, not every command. After a
+- The tests in `src/cli/commands/` cover `facet`, `rerank`, `tenant`, `engine select` and `hybrid`, not every command. After a
   CLI change, run the built command and read its output.
 
 Done means: `pnpm build && pnpm test && pnpm eval` passes. For a change to indexing, search, ranking or the eval,

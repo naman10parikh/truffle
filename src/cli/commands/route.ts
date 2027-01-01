@@ -18,6 +18,10 @@ export function registerRouteCommand(program: Command): void {
     .option("--json", "emit the ordered step records as JSON", false)
     .action(async (opts: { json: boolean }) => {
       const result = await routeSearchJob();
+      // The route itself succeeds (it routed + logged in order); an engine-pending step is honest state, not a
+      // route failure — so exit 0. A real "error" status (a built module threw) is the only non-zero case, with
+      // --json too: a script that reads the JSON still sees the failure.
+      if (result.steps.some((s) => s.status === "error")) process.exitCode = 1;
       if (opts.json) {
         process.stdout.write(JSON.stringify(result, null, 2) + "\n");
         return;
@@ -26,8 +30,5 @@ export function registerRouteCommand(program: Command): void {
       for (const s of result.steps) {
         process.stdout.write(`  [${s.seq}] ${s.step} → ${s.status}: ${s.detail}\n`);
       }
-      // The route itself succeeds (it routed + logged in order); an engine-pending step is honest state, not a
-      // route failure — so exit 0. A real "error" status (a built module threw) is the only non-zero case.
-      if (result.steps.some((s) => s.status === "error")) process.exitCode = 1;
     });
 }
